@@ -1,0 +1,162 @@
+---
+title: 'System cleanup'
+description: 'How to remove all persistence artifacts created by the game.'
+---
+
+<Warning>
+  Virus Hunter writes real OS-level persistence entries that survive reboots. You **must** run the cleanup tool after every session. Skipping cleanup leaves a background process that reconnects to the listener every time you log in.
+</Warning>
+
+## Why cleanup matters
+
+The game is not a simulation: it writes actual registry keys, crontab entries, or LaunchAgent plists to your system. It also spawns a detached background process with the `--bg` flag that runs independently of the game window. These artifacts persist across reboots until explicitly removed.
+
+## The cleanup tool
+
+Run this command from the project root after every session:
+
+```bash
+python tools/cleanup_tool.py
+```
+
+The tool calls `remove_persistence()` from `cyber_modules/persistence.py` and prints the result:
+
+```text
+[Cleanup] Removed simulated persistence marker: /path/to/system_defender_autorun.txt
+```
+
+If no persistence marker is found (either it was never created or was already removed):
+
+```text
+[Cleanup] No persistence marker found at: /path/to/system_defender_autorun.txt
+```
+
+## What `remove_persistence()` does
+
+<Tabs>
+  <Tab title="Windows">
+    1. Deletes the `VirusHunterAgent` value from `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+    2. Kills any running `VirusHunter.exe` processes with `taskkill`
+    3. Kills any running `pythonw.exe` processes associated with the agent
+    4. Deletes the persistence marker file
+  </Tab>
+
+  <Tab title="Linux">
+    1. Removes the `@reboot` crontab entry by filtering it out with `grep -v` and piping the result back into `crontab -`
+    2. Kills any running `main_game.py` processes with `pkill`
+    3. Deletes the persistence marker file
+  </Tab>
+
+  <Tab title="macOS">
+    1. Unloads the LaunchAgent with `launchctl unload ~/Library/LaunchAgents/com.v-hunter.agent.plist`
+    2. Deletes the plist file at `~/Library/LaunchAgents/com.v-hunter.agent.plist`
+    3. Kills any running `main_game.py` processes with `pkill`
+    4. Deletes the persistence marker file
+  </Tab>
+</Tabs>
+
+## Manual cleanup
+
+If the cleanup tool fails or is unavailable, follow the steps for your platform below.
+
+<AccordionGroup>
+  <Accordion title="Windows — manual cleanup">
+    **Remove the registry entry**
+
+    1. Open **Run** (`Win+R`) and type `regedit`, then press **Enter**.
+    2. Navigate to:
+       ```
+       HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
+       ```
+    3. Right-click the `VirusHunterAgent` value and select **Delete**.
+
+    **Kill background processes**
+
+    Open **Task Manager** (`Ctrl+Shift+Esc`), find any `VirusHunter.exe` or `pythonw.exe` entries related to the agent, and click **End Task**.
+
+    Or from an elevated command prompt:
+
+    ```cmd
+    taskkill /F /IM VirusHunter.exe
+    taskkill /F /IM pythonw.exe
+    ```
+
+    **Delete the marker file**
+
+    ```cmd
+    del cyber_modules\simulated_startup\system_defender_autorun.txt
+    ```
+  </Accordion>
+
+  <Accordion title="Linux — manual cleanup">
+    **Remove the crontab entry**
+
+    ```bash
+    crontab -l | grep -v "main_game.py" | crontab -
+    ```
+
+    Verify the entry is gone:
+
+    ```bash
+    crontab -l
+    ```
+
+    **Kill background processes**
+
+    ```bash
+    pkill -f main_game.py
+    ```
+
+    **Delete the marker file**
+
+    ```bash
+    rm cyber_modules/simulated_startup/system_defender_autorun.txt
+    ```
+  </Accordion>
+
+  <Accordion title="macOS — manual cleanup">
+    **Unload and delete the LaunchAgent**
+
+    ```bash
+    launchctl unload ~/Library/LaunchAgents/com.v-hunter.agent.plist
+    rm ~/Library/LaunchAgents/com.v-hunter.agent.plist
+    ```
+
+    **Kill background processes**
+
+    ```bash
+    pkill -f main_game.py
+    ```
+
+    **Delete the marker file**
+
+    ```bash
+    rm cyber_modules/simulated_startup/system_defender_autorun.txt
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Post-cleanup verification checklist
+
+After running the cleanup tool or performing manual cleanup, verify that all artifacts have been removed:
+
+<Tabs>
+  <Tab title="Windows">
+    - [ ] Open `regedit` and confirm no `VirusHunterAgent` value exists under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+    - [ ] Open **Task Manager** and confirm no `VirusHunter.exe` or agent-related `pythonw.exe` process is running
+    - [ ] Confirm `cyber_modules/simulated_startup/system_defender_autorun.txt` does not exist
+  </Tab>
+
+  <Tab title="Linux">
+    - [ ] Run `crontab -l` and confirm no `@reboot` entry referencing `main_game.py` is present
+    - [ ] Run `pgrep -f main_game.py` and confirm no output (no process running)
+    - [ ] Confirm `cyber_modules/simulated_startup/system_defender_autorun.txt` does not exist
+  </Tab>
+
+  <Tab title="macOS">
+    - [ ] Confirm `~/Library/LaunchAgents/com.v-hunter.agent.plist` does not exist
+    - [ ] Run `launchctl list | grep v-hunter` and confirm no output
+    - [ ] Run `pgrep -f main_game.py` and confirm no output
+    - [ ] Confirm `cyber_modules/simulated_startup/system_defender_autorun.txt` does not exist
+  </Tab>
+</Tabs>

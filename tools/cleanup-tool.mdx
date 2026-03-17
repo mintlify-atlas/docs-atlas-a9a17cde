@@ -1,0 +1,61 @@
+---
+title: 'Cleanup tool'
+description: 'Remove all persistence artifacts created by the game.'
+---
+
+The cleanup tool removes every OS-level persistence entry that Virus Hunter: Code Defender creates during gameplay. Run it after every session to ensure no game processes or startup entries remain on the system.
+
+## Usage
+
+```bash
+python tools/cleanup_tool.py
+```
+
+The tool calls `remove_persistence()` from `cyber_modules/persistence` and exits with code `0` regardless of whether an artifact was found.
+
+<Warning>
+Always run the cleanup tool after every gameplay session. Skipping cleanup may leave startup entries or background processes active on your system.
+</Warning>
+
+## What it removes
+
+The specific artifacts removed depend on the operating system.
+
+<Tabs>
+  <Tab title="Windows">
+    - Deletes the `VirusHunterAgent` value from `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+    - Terminates any running `VirusHunter.exe` and `pythonw.exe` processes
+  </Tab>
+  <Tab title="Linux">
+    - Removes the `@reboot` crontab entry that launches `main_game.py`
+    - Kills any running `main_game.py` processes via `pkill`
+  </Tab>
+  <Tab title="macOS">
+    - Unloads and deletes `~/Library/LaunchAgents/com.v-hunter.agent.plist` via `launchctl`
+    - Kills any running `main_game.py` processes via `pkill`
+  </Tab>
+</Tabs>
+
+On **all platforms**, the tool also deletes:
+
+```text
+cyber_modules/simulated_startup/system_defender_autorun.txt
+```
+
+## Expected output
+
+When a persistence artifact is found and removed:
+
+```text
+[Cleanup] Removed simulated persistence marker: /path/to/system_defender_autorun.txt
+```
+
+When no artifact is present:
+
+```text
+[Cleanup] No persistence marker found at: /path/to/system_defender_autorun.txt
+```
+
+## Exit code
+
+The tool always returns exit code `0` on completion, whether or not an artifact was found.

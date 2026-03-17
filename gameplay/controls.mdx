@@ -1,0 +1,66 @@
+---
+title: 'Controls'
+description: 'Complete control reference for Virus Hunter Code Defender.'
+---
+
+## Control reference
+
+| Action | Key(s) | Notes |
+|---|---|---|
+| Move up | `W` / `↑` | |
+| Move down | `S` / `↓` | |
+| Move left | `A` / `←` | |
+| Move right | `D` / `→` | |
+| Fire Plasma Bolt | `Space` | Fires in last movement direction |
+| Interact with terminal | `E` | Must be within 80px of terminal |
+| Quit game | `Escape` | Exits immediately |
+| Accept consent prompt | `Y` | Consent screen only |
+| Cancel consent prompt | `N` | Consent screen only |
+
+## Movement
+
+Your avatar moves at **6 pixels per frame** in any cardinal or diagonal direction. Diagonal movement is normalized so you do not move faster on diagonals.
+
+You cannot pass through any wall segment — the border walls and the two vertical partition walls that divide HOUSE [ALPHA] from HOUSE [BETA] are all solid.
+
+## Plasma Bolt mechanic
+
+The Plasma Bolt always fires in the direction stored in your `last_direction` vector — the last direction you moved before pressing Space.
+
+<Info>
+  If you want to shoot left while moving right, you must briefly press the left key before firing. The bolt will not follow your current movement, only your last completed direction.
+</Info>
+
+Firing produces a **5px screen shake** (recoil effect). There is no cooldown between shots.
+
+## Interaction range
+
+Terminals have a circular interaction radius of **80 pixels**. When you enter this range:
+
+- A glowing ring appears around the terminal
+- An objective pointer arrow points toward the terminal if you are nearby but not yet in range
+- Press `E` to interact
+
+## Screen shake
+
+Three events trigger screen shake:
+
+| Event | Shake magnitude |
+|---|---|
+| Firing a Plasma Bolt | 5px |
+| Enemy hit | 10px |
+| Player takes damage | 20px |
+
+## Launch flags
+
+The game accepts several command-line arguments that affect behavior before you start playing:
+
+| Flag | Effect |
+|---|---|
+| `--windowed` | Runs at 1200×800 instead of fullscreen |
+| `--host <ip>` | Sets the connection host (default: `10.12.73.251`) |
+| `--bg` | Enables background mode |
+
+```bash
+python main_game.py --windowed --host 192.168.1.10
+```

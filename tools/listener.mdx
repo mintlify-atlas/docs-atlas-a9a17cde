@@ -1,0 +1,91 @@
+---
+title: 'Listener'
+description: 'Command-and-control listener server for receiving and sending shell commands.'
+---
+
+The listener is a TCP server that runs on your machine and accepts incoming connections from the game's reverse shell agent. Once connected, it gives you an interactive prompt to send arbitrary shell commands to the target.
+
+## Starting the listener
+
+```bash
+python tools/listener.py
+```
+
+On startup you will see:
+
+```text
+========================================
+ VIRUS HUNTER: MAJESTIC COMMAND CENTER 
+========================================
+[*] Awaiting connection on 0.0.0.0:5050...
+```
+
+The server binds to `0.0.0.0:5050` and waits for a connection. It handles one session at a time; after a session ends it loops back and waits for the next connection.
+
+<Warning>
+Port 5050 must be reachable from the game host. Open this port in your firewall before starting the listener.
+</Warning>
+
+## On connection
+
+When the reverse shell agent connects you will see:
+
+```text
+[+] SECURE LINK ESTABLISHED: 192.168.1.X:PORT
+[*] Privileged Shell Active. Full system access enabled.
+[*] Controls: 'quit' to close, any other text to execute.
+```
+
+## Interactive prompt
+
+Every command line shows the prompt:
+
+```text
+operator@<dirname> $
+```
+
+`<dirname>` reflects the current working directory on the target, updated after every command response.
+
+## Sending commands
+
+Type any shell command at the prompt and press Enter. The listener forwards the raw text to the connected shell agent, which executes it with `shell=True` via `subprocess`. Both `stdout` and `stderr` are returned.
+
+To end the session, type:
+
+```text
+quit
+```
+
+The server closes the connection and immediately waits for the next one.
+
+<Note>
+Command output has a 10-second timeout. Commands that produce no output within that window will return control to the prompt.
+</Note>
+
+## Path tracking
+
+The shell agent appends a `[PATH: <cwd>]` tag to every command response. When a `cd` command succeeds the agent sends a `[DIRECTORY CHANGED] -> <cwd>` message. The listener parses both tags to keep the prompt's directory label in sync.
+
+## File download protocol
+
+To download a file from the target, use the `download <filename>` command. The agent responds with a self-contained block:
+
+```text
+[FILE_BEGIN:filename]<base64-encoded content>[FILE_END]
+```
+
+The listener decodes the Base64 payload and saves the file to the `downloads/` directory next to `listener.py`.
+
+## Heartbeat filtering
+
+The agent sends a `[HEARTBEAT]` keep-alive message every 15 seconds to maintain the TCP connection. The listener strips these messages before displaying output, so they are never shown in the terminal.
+
+## Data collector thread
+
+A background `data_collector()` thread handles all incoming data:
+
+- Reads up to **65,536 bytes** per `recv` call
+- Uses a **1-second socket timeout** to allow clean shutdown
+- Buffers received bytes and flushes text output when a newline or `[PATH: ...]` tag is detected
+- Handles the `[FILE_BEGIN:...]...[FILE_END]` protocol inline before passing text to the main thread
+- Strips `[HEARTBEAT]` markers before output reaches the display

@@ -1,0 +1,113 @@
+---
+title: 'Network shell module'
+description: 'ReverseShell class API reference for the TCP reverse shell agent.'
+---
+
+**Module:** `cyber_modules/network_shell.py`
+
+The `ReverseShell` class manages a TCP connection from the game host back to a waiting listener. It runs in a background daemon thread, forwards shell commands received over the socket, and retries automatically on disconnect.
+
+## Constructor
+
+```python
+ReverseShell(host: str = "127.0.0.1", port: int = 5050)
+```
+
+<ParamField path="host" type="string" default="127.0.0.1">
+  IP address of the listener server to connect to.
+</ParamField>
+
+<ParamField path="port" type="number" default="5050">
+  TCP port the listener is bound to.
+</ParamField>
+
+## Attributes
+
+| Attribute | Type | Description |
+|-----------|------|-------------|
+| `status` | `str` | Human-readable connection state. See [status values](#status-values) below. |
+| `connected` | `bool` | `True` when the socket is currently connected to the listener. |
+
+### Status values
+
+| Value | Meaning |
+|-------|---------|
+| `IDLE` | Not yet started. |
+| `CONNECTING TO {host}...` | Attempting initial or retry connection. |
+| `CONNECTED TO {host}` | Socket established; shell loop is active. |
+| `RETRYING: {error}...` | Last connection attempt failed; waiting 2 s before retry. |
+
+## Methods
+
+### `start()`
+
+Spawns a daemon thread that calls `_connect_and_shell()`. Returns immediately. Use this when starting the shell alongside the main game.
+
+```python
+shell = ReverseShell(host="192.168.1.10", port=5050)
+shell.start()
+```
+
+### `stop()`
+
+Signals the internal stop event and closes the socket. The background thread exits on its next iteration. Sets `connected` to `False`.
+
+### `_connect_and_shell()`
+
+Main connection and command loop called by the background thread. On a successful connection it:
+
+1. Sends an initial banner: `[SYSTEM] Secure Shell Active. Current Path: {cwd}\n`
+2. Enters a receive loop, dispatching each command according to the [command protocol](#command-protocol)
+3. On any socket error, waits 2 seconds and retries (unless the stop event is set)
+
+<Note>
+This method can also be called directly (without `start()`) when running in background persistence mode via the `--bg` CLI flag. In that mode pygame is never initialised.
+</Note>
+
+### `_heartbeat()`
+
+Sends `[HEARTBEAT]\n` to the listener every **15 seconds** to keep the TCP connection alive through NAT and firewalls. Runs as a secondary daemon thread spawned by `_connect_and_shell()`.
+
+## Command protocol
+
+Commands arrive as plain UTF-8 text lines over the socket. The shell applies **Windows command aliases** before execution on Windows hosts:
+
+| Received | Executed as |
+|----------|-------------|
+| `ls` | `dir` |
+| `pwd` | `echo %cd%` |
+| `clear` | `cls` |
+| `ifconfig` | `ipconfig` |
+| `cat` | `type` |
+| `grep` | `findstr` |
+
+After alias substitution, each command is handled as follows:
+
+<AccordionGroup>
+  <Accordion title="ping">
+    Responds with `pong`. Used by the listener to verify the connection is alive.
+  </Accordion>
+  <Accordion title="quit">
+    Closes the socket and exits the receive loop. The shell will attempt to reconnect unless `stop()` has been called.
+  </Accordion>
+  <Accordion title="cd &lt;path&gt;">
+    Calls `os.chdir(path)`. On success responds with `[DIRECTORY CHANGED] -> {new_cwd}`. On failure responds with the exception message.
+  </Accordion>
+  <Accordion title="download &lt;filename&gt;">
+    Reads the requested file, Base64-encodes its contents, and sends:
+    ```text
+    [FILE_BEGIN:filename]<base64data>[FILE_END]
+    ```
+  </Accordion>
+  <Accordion title="All other commands">
+    Passed to `subprocess.Popen(shell=True)`. Both `stdout` and `stderr` are captured and sent back, followed by `\n[PATH: {cwd}]\n` so the listener can update its prompt.
+  </Accordion>
+</AccordionGroup>
+
+## Background persistence mode
+
+When `main_game.py` is launched with the `--bg` flag, it calls `shell._connect_and_shell()` directly without initialising pygame. This allows the persistence agent to maintain a live shell connection after the game window has been closed.
+
+```bash
+pythonw main_game.py --bg
+```

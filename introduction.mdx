@@ -1,0 +1,102 @@
+---
+title: 'Introduction'
+description: 'What Virus Hunter: Code Defender is, who it is for, and what you will learn.'
+---
+
+<Warning>
+  Virus Hunter: Code Defender simulates real malware behaviors including reverse shells, persistence mechanisms, and file system access. Only run this game in a controlled virtual machine or isolated lab environment. Never run it on a production system or personal machine connected to a sensitive network.
+</Warning>
+
+## What is Virus Hunter: Code Defender?
+
+Virus Hunter: Code Defender is a 2D arcade game built with Python and [pygame-ce](https://pypi.org/project/pygame-ce/) that teaches hands-on cybersecurity concepts through gameplay. You play as an Antivirus Avatar defending a system against virus enemies across four levels, each of which mirrors a real attack or defense technique used in the field.
+
+The game is not a simulation in the abstract sense. It executes real code: a reverse shell connects back to a listener, persistence entries are written to your system, and artifacts are left behind for you to clean up. This makes the learning concrete and memorable.
+
+## Who is this for?
+
+- **Cybersecurity students** looking for a hands-on supplement to coursework
+- **Educators** who want an engaging classroom or lab exercise
+- **CTF participants** wanting to practice common techniques in a structured environment
+- **Security hobbyists** curious about how malware behaviors work in practice
+
+## What you will learn
+
+Each level maps to a real cybersecurity concept:
+
+| Level | Name | Concept |
+|-------|------|---------|
+| 1 | System Scan | Dependency management |
+| 2 | Network Node | Reverse shell communication |
+| 3 | Quarantine Terminal | Persistence mechanisms |
+| 4 | Final Defense | System cleanup and artifact removal |
+
+### Level 1 — Dependency management
+
+Before the game starts, `ensure_dependencies` in `cyber_modules/dependency_checker.py` checks for required packages and installs any that are missing using `pip`. This mirrors how malware and legitimate software alike bootstrap their own environments.
+
+### Level 2 — Reverse shell communication
+
+The `ReverseShell` class in `cyber_modules/network_shell.py` opens an outbound TCP connection to a listener on port `5050`. A reverse shell initiates the connection from the target back to the attacker, bypassing inbound firewall rules. You operate the listener side using `tools/listener.py`.
+
+### Level 3 — Persistence mechanisms
+
+The `create_persistence` function in `cyber_modules/persistence.py` writes entries to platform-specific persistence locations:
+
+- **Windows** — Registry key under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+- **Linux** — Crontab entry via `crontab -e`
+- **macOS** — LaunchAgent plist in `~/Library/LaunchAgents/`
+
+This reflects how real malware ensures it survives a reboot.
+
+### Level 4 — System cleanup and artifact removal
+
+The `remove_persistence` function and `tools/cleanup_tool.py` reverse the changes made in earlier levels. Learning to clean up artifacts is as important as understanding how they are created.
+
+## Project structure
+
+<Tree>
+  <Tree.Folder name="game" defaultOpen>
+    <Tree.File name="main_game.py" />
+    <Tree.File name="player.py" />
+    <Tree.File name="terminals.py" />
+    <Tree.File name="bullet.py" />
+    <Tree.File name="ui.py" />
+  </Tree.Folder>
+  <Tree.Folder name="cyber_modules" defaultOpen>
+    <Tree.File name="network_shell.py" />
+    <Tree.File name="persistence.py" />
+    <Tree.File name="dependency_checker.py" />
+  </Tree.Folder>
+  <Tree.Folder name="tools" defaultOpen>
+    <Tree.File name="listener.py" />
+    <Tree.File name="cleanup_tool.py" />
+  </Tree.Folder>
+</Tree>
+
+| File | Purpose |
+|------|---------|
+| `game/main_game.py` | Main game loop and rendering |
+| `game/player.py` | Antivirus Avatar sprite |
+| `game/terminals.py` | Terminal and Enemy sprites |
+| `game/bullet.py` | Plasma Bolt projectile |
+| `game/ui.py` | HUD, matrix rain, CRT overlay |
+| `cyber_modules/network_shell.py` | `ReverseShell` class |
+| `cyber_modules/persistence.py` | `create_persistence` / `remove_persistence` |
+| `cyber_modules/dependency_checker.py` | `ensure_dependencies` |
+| `tools/listener.py` | C2 listener server |
+| `tools/cleanup_tool.py` | Artifact removal utility |
+
+## Next steps
+
+<Columns cols={3}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Python, pygame-ce, and get the game running on your machine.
+  </Card>
+  <Card title="Quickstart" icon="play" href="/quickstart">
+    Start the listener, launch the game, and run your first session.
+  </Card>
+  <Card title="Safety" icon="shield" href="/safety">
+    Understand what the game does to your system and how to undo it.
+  </Card>
+</Columns>

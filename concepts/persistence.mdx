@@ -1,0 +1,111 @@
+---
+title: 'Persistence mechanisms'
+description: 'How the game simulates malware persistence across reboots on Windows, Linux, and macOS.'
+---
+
+<Warning>
+  `create_persistence` writes **real** entries to your operating system — registry keys, crontab entries, or LaunchAgent plists. These survive a reboot. Always run the cleanup tool after every session.
+</Warning>
+
+## What persistence means
+
+Persistence ensures that malicious code survives a system reboot and continues calling home without any further action from the attacker. Writing a startup entry is one of the first things a real implant does after gaining initial access.
+
+## When it is triggered
+
+Persistence is created at **two points** in the game:
+
+1. **Immediately at game start** — `create_persistence` is called in `main_game.py` at line 144, right after the consent screen is accepted. You do not need to reach Level 3 for this to run.
+2. **Level 3 — Quarantine Terminal** — Pressing `E` at the terminal in Level 3 triggers `create_persistence` again and makes it visible in the gameplay UI.
+
+## Platform-specific methods
+
+<Tabs>
+  <Tab title="Windows">
+    ### Registry Run key
+
+    On Windows, `create_persistence` writes to the `HKCU` (current user) Run key:
+
+    ```python cyber_modules/persistence.py
+    import winreg
+
+    key = winreg.OpenKey(
+        winreg.HKEY_CURRENT_USER,
+        r"Software\Microsoft\Windows\CurrentVersion\Run",
+        0,
+        winreg.KEY_SET_VALUE,
+    )
+    winreg.SetValueEx(key, "VirusHunterAgent", 0, winreg.REG_SZ, agent_cmd)
+    ```
+
+    The value name is `VirusHunterAgent`. Windows reads this key at logon and launches `agent_cmd` automatically.
+
+    The detached process is spawned with the `CREATE_NO_WINDOW | DETACHED_PROCESS` flags so no console window appears.
+  </Tab>
+
+  <Tab title="Linux">
+    ### Crontab `@reboot`
+
+    On Linux, an `@reboot` entry is appended to the current user's crontab:
+
+    ```bash
+    (crontab -l 2>/dev/null; echo "@reboot <agent_cmd>") | crontab -
+    ```
+
+    `crontab -l` reads the existing crontab (suppressing the error if none exists), the new entry is appended, and the result is piped back into `crontab -`. The entry runs `agent_cmd` every time the system boots.
+
+    The detached process is spawned with `start_new_session=True` to detach it from the game's process group.
+  </Tab>
+
+  <Tab title="macOS">
+    ### LaunchAgent plist
+
+    On macOS, a plist file is written to the user's LaunchAgents directory:
+
+    - **Path:** `~/Library/LaunchAgents/com.v-hunter.agent.plist`
+    - **`RunAtLoad`:** `true` — starts the agent when the plist is loaded
+    - **`KeepAlive`:** `true` — restarts the agent if it exits
+
+    The plist is loaded immediately after writing using:
+
+    ```bash
+    launchctl load ~/Library/LaunchAgents/com.v-hunter.agent.plist
+    ```
+
+    This means the agent starts **immediately** — not just on the next reboot.
+
+    The process is spawned with `start_new_session=True`.
+  </Tab>
+</Tabs>
+
+## The persistence marker file
+
+In addition to the platform-specific entry, `create_persistence` always writes a marker file:
+
+```text
+cyber_modules/simulated_startup/system_defender_autorun.txt
+```
+
+This file signals that persistence is active. `remove_persistence` checks for it and deletes it as part of cleanup. If the file exists and the cleanup tool has not been run, the game is still persisted.
+
+## The `--bg` flag
+
+The detached background process is launched with the `--bg` flag:
+
+```bash
+python game/main_game.py --bg
+```
+
+In this mode the game skips pygame entirely and runs only `ReverseShell._connect_and_shell()`. The process sits silently in the background, connected to the listener, executing commands — with no visible UI.
+
+## Why you must run the cleanup tool
+
+Because persistence entries are written to the OS — not just to a temporary file — they survive reboots and remain active after you close the game. The background `--bg` process will reconnect to the listener every time you log in or reboot until the entry is removed.
+
+Always run the cleanup tool at the end of every session:
+
+```bash
+python tools/cleanup_tool.py
+```
+
+See [System cleanup](/concepts/cleanup) for full details on what the tool removes and how to clean up manually if the tool fails.

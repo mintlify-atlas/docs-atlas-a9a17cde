@@ -1,0 +1,92 @@
+---
+title: 'Dependency management'
+description: 'How the game automatically installs required Python packages before startup.'
+---
+
+## What this teaches
+
+Real-world software — and real malware — frequently checks for required tools at runtime and installs anything missing before proceeding. Virus Hunter mirrors this pattern using `ensure_dependencies` in `cyber_modules/dependency_checker.py`. By watching the game bootstrap itself, you see the same staging technique that attack toolkits use to pull down dependencies silently on a compromised host.
+
+<Note>
+  This behavior maps to **Level 1 — System Scan**. The dependency check runs automatically before `pygame.init()` is called, and its progress is visualised as the System Scan animation.
+</Note>
+
+## How it works
+
+`ensure_dependencies` accepts an iterable of package names, determines which are missing, and installs them one at a time via `pip`.
+
+```python cyber_modules/dependency_checker.py
+def ensure_dependencies(packages: Iterable[str]) -> None:
+    """Ensure required packages are installed. If missing, auto-installs via pip."""
+    missing = [p for p in packages if not _is_installed(p)]
+    if not missing:
+        return
+    print("[Dependency Checker] Missing packages:", ", ".join(missing))
+    for pkg in missing:
+        print(f"[Dependency Checker] Installing {pkg}...")
+        ok = _install_package(pkg)
+        if not ok:
+            raise RuntimeError(
+                f"Failed to install {pkg}. Please run: {sys.executable} -m pip install {pkg}"
+            )
+```
+
+### Call site in `main_game.py`
+
+The function is called before any game code runs:
+
+```python main_game.py
+ensure_dependencies(["pygame"])
+```
+
+If `pygame-ce` is not installed, the checker installs it and continues. If installation fails, a `RuntimeError` is raised with the manual install command.
+
+## Private helpers
+
+### `_is_installed(module_name)`
+
+Uses `importlib.import_module` to probe whether a package is importable. Returns `True` on success, `False` on any exception.
+
+```python cyber_modules/dependency_checker.py
+def _is_installed(module_name: str) -> bool:
+    try:
+        importlib.import_module(module_name)
+        return True
+    except Exception:
+        return False
+```
+
+### `_install_package(package)`
+
+Invokes `pip install` via `subprocess.check_call` using the same Python executable that is running the game (`sys.executable`). Returns `True` on success, `False` on any exception.
+
+```python cyber_modules/dependency_checker.py
+def _install_package(package: str) -> bool:
+    try:
+        subprocess.check_call([sys.executable, "-m", "pip", "install", package])
+        return True
+    except Exception:
+        return False
+```
+
+Using `sys.executable` ensures the package is installed into the correct virtual environment, not a system-wide Python.
+
+## Requirements file
+
+Only a single package is listed in `requirements.txt`:
+
+```text requirements.txt
+pygame-ce
+```
+
+`pygame-ce` (Community Edition) is a maintained fork of `pygame` with performance improvements. The dependency checker installs it by the name `pygame`, which resolves to `pygame-ce` via the pip package index.
+
+## Error handling
+
+If `_install_package` returns `False`, `ensure_dependencies` raises a `RuntimeError` that includes the exact command needed to install the package manually:
+
+```text
+RuntimeError: Failed to install pygame. Please run: /usr/bin/python3 -m pip install pygame
+```
+
+This surfaces the failure immediately rather than letting the game crash later with an unhelpful import error.

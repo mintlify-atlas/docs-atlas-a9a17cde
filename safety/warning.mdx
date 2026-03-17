@@ -1,0 +1,87 @@
+---
+title: 'Safety warning'
+description: Critical safety information before running Virus Hunter Code Defender.
+---
+
+<Warning>
+  **Virus Hunter: Code Defender creates real OS persistence entries and establishes real TCP connections to a remote host.**
+
+  Never run this software on production machines, school or work computers, or any device you do not own and fully control. This is not a simulation — the effects on your operating system are real.
+</Warning>
+
+## What this software actually does
+
+Virus Hunter: Code Defender is an educational tool that demonstrates real cybersecurity techniques. The following behaviors occur on your host machine the moment you press **Y** on the consent screen.
+
+### 1. Registry modification (Windows)
+
+Adds `VirusHunterAgent` to the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` key. This entry survives reboots — your machine will attempt to reconnect to the listener every time you log in until you run the cleanup tool.
+
+### 2. Crontab modification (Linux)
+
+Adds an `@reboot` entry to your user crontab. The agent process is scheduled to restart automatically on every reboot until removed.
+
+### 3. LaunchAgent installation (macOS)
+
+Installs a `.plist` file into `~/Library/LaunchAgents/` with `KeepAlive` set to `true`. The agent runs at every login and is restarted by `launchd` if it exits.
+
+### 4. Background agent process
+
+A background `ReverseShell` thread is spawned immediately after you confirm the consent screen. This process runs detached from the game window — **closing the game does not stop the agent.**
+
+### 5. Reverse shell
+
+The background agent establishes a full interactive shell connection to the configured listener IP over TCP port 5050. The remote listener gains the ability to execute arbitrary commands on your machine with full access to stdout and stderr.
+
+### 6. File exfiltration
+
+The shell protocol includes a `download` command. Any file accessible to your user account can be sent over the network to the listener. This includes documents, credentials, and configuration files.
+
+## The hardcoded default host
+
+<Warning>
+  The game defaults to connecting to **10.12.73.251**. If that IP address is reachable on your network and any process is listening on port 5050, your machine is immediately compromised the moment you press Y.
+
+  Before running the game, verify that 10.12.73.251 is **not** reachable from your machine:
+
+  ```bash
+  ping -c 3 10.12.73.251
+  ```
+
+  If it responds, do not proceed. Use `--host` to override with a controlled IP, or isolate your VM from the network first.
+</Warning>
+
+## The consent screen
+
+When the game starts, it presents a consent screen explaining that real system modifications will occur. You must press **Y** to continue. Pressing **N** exits immediately with no changes made to your system.
+
+The consent screen is not a formality. Read it.
+
+## What "safe to use" means
+
+The software is safe to use in either of the following configurations:
+
+- **Isolated VM with no external network access** — a single virtual machine with networking disabled or set to host-only, running both the game and the listener locally.
+- **Two VMs on a host-only network** — one VM runs the listener, one runs the game. The host-only adapter ensures traffic never leaves the hypervisor and cannot reach production systems.
+
+See [Lab setup](/safety/lab-setup) for step-by-step instructions.
+
+## What not to do
+
+- Do not run on your main workstation or laptop.
+- Do not run on a machine connected to a shared office, school, or university network.
+- Do not run at work or school, even in a VM that has bridged or NAT networking.
+- Do not run if you cannot verify where 10.12.73.251 routes on your network.
+- Do not share the game binary with others without this warning.
+
+## After every session
+
+<Warning>
+  Always run the cleanup tool after every session, even if the game crashed or you closed it early.
+
+  ```bash
+  python tools/cleanup_tool.py
+  ```
+
+  See [FAQ](/safety/faq) for details on what the cleanup tool removes per platform.
+</Warning>

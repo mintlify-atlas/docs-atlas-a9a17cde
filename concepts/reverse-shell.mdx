@@ -1,0 +1,131 @@
+---
+title: 'Reverse shell'
+description: 'How the game establishes a TCP reverse shell and what you can do with it.'
+---
+
+<Warning>
+  The `ReverseShell` class executes real commands on your machine via `subprocess.Popen(shell=True)`. Only run this game inside a virtual machine or isolated lab environment.
+</Warning>
+
+## What a reverse shell is
+
+In a standard shell session the attacker connects **inward** to the target. A reverse shell inverts this: the **target connects outward** to the attacker. Because most firewalls block unsolicited inbound connections but allow outbound ones, a reverse shell bypasses inbound firewall rules without requiring any open port on the target.
+
+This is the foundational technique behind most command-and-control (C2) frameworks.
+
+## The `ReverseShell` class
+
+The class lives in `cyber_modules/network_shell.py`.
+
+### Constructor
+
+```python cyber_modules/network_shell.py
+ReverseShell(host="127.0.0.1", port=5050)
+```
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `host` | `127.0.0.1` | IP address of the listener (attacker machine) |
+| `port` | `5050` | TCP port the listener is bound to |
+
+### `start()` and `stop()`
+
+```python cyber_modules/network_shell.py
+# Start the shell in a background daemon thread
+shell.start()
+
+# Signal the thread to stop and close the socket
+shell.stop()
+```
+
+`start()` spawns a daemon thread so the shell runs alongside the game loop without blocking it. `stop()` sets a threading event and closes the socket, which causes the thread to exit cleanly.
+
+## Connection flow
+
+```mermaid
+sequenceDiagram
+    participant Game as Game (target)
+    participant Listener as Listener (attacker)
+    Game->>Listener: TCP connect to host:5050
+    Game->>Listener: Send greeting + current working directory
+    loop Command loop
+        Listener->>Game: Send command string
+        Game->>Game: Execute via subprocess.Popen(shell=True)
+        Game->>Listener: Send output + [PATH: cwd]
+    end
+    Game->>Listener: [HEARTBEAT] every 15 seconds
+```
+
+## Status progression
+
+The shell tracks its own state as a human-readable string:
+
+| Status | Meaning |
+|--------|---------|
+| `IDLE` | Not yet started |
+| `CONNECTING TO {host}...` | Socket connect in progress |
+| `CONNECTED TO {host}` | Session active, receiving commands |
+| `RETRYING: {error}...` | Connection failed, about to retry |
+
+## Command execution
+
+Each command received from the listener is run with:
+
+```python cyber_modules/network_shell.py
+proc = subprocess.Popen(
+    command,
+    shell=True,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE,
+    cwd=current_directory,
+)
+```
+
+Stdout and stderr are captured and sent back to the listener. Every response is suffixed with `[PATH: cwd]` so the listener always knows the current working directory.
+
+## Stateful `cd`
+
+The `cd` command is handled separately from other commands. Instead of passing it to the shell, the game calls `os.chdir()` and updates its internal `current_directory` variable. This persists across subsequent commands for the lifetime of the session.
+
+## File download
+
+The `download <file>` command base64-encodes the requested file and sends it using a simple framing protocol:
+
+```text
+[FILE_BEGIN:filename]<base64-encoded content>[FILE_END]
+```
+
+The listener decodes this and writes the file to its local `downloads/` directory.
+
+## Heartbeat
+
+Every 15 seconds the shell sends `[HEARTBEAT]` to the listener. This detects broken TCP connections (e.g. the listener was restarted) so the shell knows when to reconnect rather than waiting on a dead socket indefinitely.
+
+## Windows command aliases
+
+On Windows, POSIX commands are translated to their `cmd.exe` equivalents before execution:
+
+| Typed command | Executed as |
+|---------------|-------------|
+| `ls` | `dir` |
+| `pwd` | `echo %cd%` |
+| `clear` | `cls` |
+| `ifconfig` | `ipconfig` |
+| `cat` | `type` |
+| `grep` | `findstr` |
+
+This lets you use the same commands regardless of which platform the game is running on.
+
+## How the shell is started in the game
+
+The shell is started immediately after the player accepts the consent screen in `main_game.py`:
+
+```python main_game.py
+shell.start()
+```
+
+From that point on it runs in the background for the entire game session. It is not gated behind reaching Level 2 — Level 2 simply makes the connection visible in the gameplay UI.
+
+## Real-world context
+
+This is how actual C2 frameworks such as Metasploit's `meterpreter`, Cobalt Strike's `beacon`, and open-source tools like `sliver` operate at their core. The target periodically calls home, receives tasking, executes it, and returns results — all over an outbound connection that looks like normal traffic to perimeter firewalls.

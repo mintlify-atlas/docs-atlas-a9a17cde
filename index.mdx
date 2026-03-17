@@ -1,97 +1,92 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Virus Hunter: Code Defender"
+description: "A 2D arcade-style cybersecurity education game that teaches real-world offensive and defensive security concepts through interactive gameplay."
 ---
 
-## Setting up
+<Warning>
+  This project demonstrates real cybersecurity concepts including reverse shells and persistence mechanisms. **Only run it inside a controlled virtual machine or isolated lab environment.** Never use it against systems you do not own.
+</Warning>
 
-Get your documentation site up and running in minutes.
+## What is Virus Hunter: Code Defender?
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+Virus Hunter: Code Defender is an educational 2D arcade game built with Python and pygame-ce. You play as an Antivirus Avatar navigating a cyberpunk environment, destroying virus enemies, and progressing through four levels that each demonstrate a distinct cybersecurity concept — from dependency management to real reverse shell communication and cross-platform persistence.
 
-## Make it yours
+The game is designed for cybersecurity students, educators, and hobbyists who want hands-on exposure to offensive security techniques in a safe, gamified setting.
 
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Get Python 3.8+ and pygame-ce installed and the game running in minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Launch the listener and start your first session end-to-end.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Gameplay Guide" icon="gamepad" href="/gameplay/overview">
+    Learn the game mechanics, controls, and four-level progression.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Safety & Ethics" icon="shield" href="/safety/warning">
+    Understand the risks and how to safely operate this tool.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Four levels of cybersecurity education
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Level 1 — System Scan">
+    The game automatically verifies and installs required Python dependencies using `dependency_checker.py`. Watch the scan progress bar as `BIO_SCAN`, `SYS_INTEGRITY`, `DEP_CHECK`, and `NET_READY` come online. Destroy incoming virus enemies while the scan completes.
+  </Step>
+  <Step title="Level 2 — Network Node">
+    Your Antivirus Avatar must locate and interact with the **Network Node** terminal. Behind the scenes, a `ReverseShell` connects back to your listener over TCP port 5050, demonstrating how reverse shells are established and maintained.
+  </Step>
+  <Step title="Level 3 — Persistence Simulation">
+    Interact with the **Quarantine Terminal** to trigger cross-platform persistence. On Windows, a registry Run key is created. On Linux, a `@reboot` crontab entry is added. On macOS, a LaunchAgent plist is installed. A background agent process is spawned immediately.
+  </Step>
+  <Step title="Level 4 — Final Cleanup">
+    Eliminate all remaining virus enemies to secure the system. After the game, run the cleanup tool to remove all simulated persistence artifacts from your machine.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Key features
 
-## Need inspiration?
+<CardGroup cols={2}>
+  <Card title="Real reverse shell" icon="terminal">
+    TCP socket-based shell with `ls`, `cd`, `cat`, `pwd`, and `download` commands — cross-platform mapped on Windows.
+  </Card>
+  <Card title="Cross-platform persistence" icon="repeat">
+    Simulates Windows Registry, Linux crontab, and macOS LaunchAgent persistence in a clearly marked, removable way.
+  </Card>
+  <Card title="Detached background agent" icon="ghost">
+    Closing the game window does not stop the shell. The agent runs detached and reconnects automatically on reboot.
+  </Card>
+  <Card title="Built-in cleanup tool" icon="broom">
+    `tools/cleanup_tool.py` removes all registry keys, crontab entries, plist files, and marker files created during play.
+  </Card>
+  <Card title="Listener command center" icon="satellite-dish">
+    `tools/listener.py` provides an interactive C2 terminal with file download support, path tracking, and heartbeat detection.
+  </Card>
+  <Card title="Auto dependency install" icon="wand-magic-sparkles">
+    Missing Python packages are detected and installed automatically via pip before the game starts.
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Quick look at the architecture
+
+```
+Virus-Hunter-Code-Defender/
+├── game/
+│   ├── main_game.py       # Main game loop, levels, rendering
+│   ├── player.py          # Antivirus Avatar with trail effect
+│   ├── terminals.py       # Terminal and Enemy sprites
+│   ├── bullet.py          # Plasma Bolt projectile
+│   └── ui.py              # HUD, matrix rain, CRT overlay
+├── cyber_modules/
+│   ├── network_shell.py   # ReverseShell class (TCP C2 agent)
+│   ├── persistence.py     # create_persistence / remove_persistence
+│   └── dependency_checker.py  # ensure_dependencies
+└── tools/
+    ├── listener.py        # Command-and-control listener server
+    └── cleanup_tool.py    # Artifact removal utility
+```
+
+<Note>
+  The game requires Python 3.8 or higher and will automatically install `pygame-ce` if it is not present on your system.
+</Note>

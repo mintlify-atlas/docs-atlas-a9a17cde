@@ -1,0 +1,134 @@
+---
+title: 'Levels'
+description: 'Detailed walkthrough of all four game levels and their cybersecurity concepts.'
+---
+
+Virus Hunter: Code Defender has four sequential levels. Each level maps to a real-world cybersecurity concept executed by the underlying tooling.
+
+## Level 1: System Scan
+
+**Objective**: Wait for the automated scan to complete (or skip it), while fending off spawning viruses.
+
+<Steps>
+  <Step title="Scan begins automatically">
+    The scan starts at 0 and advances at **1.2 units per frame**. You do not need to do anything to progress — the scan runs on its own.
+
+    The HUD shows the current scan stage at the bottom center:
+    - 0–25%: `BIO_SCAN`
+    - 25–50%: `SYS_INTEGRITY`
+    - 50–75%: `DEP_CHECK`
+    - 75–100%: `NET_READY`
+  </Step>
+  <Step title="Defend against viruses">
+    Up to 6 virus enemies spawn throughout this level. They chase you immediately. Use Plasma Bolts and keep moving to avoid contact damage.
+
+    <Tip>
+      The matrix rain effect (falling `01ABCDEF!@#$%^&*` characters) is cosmetic — it does not affect gameplay. Focus on enemy positions, not the background.
+    </Tip>
+  </Step>
+  <Step title="Skip or wait">
+    Press **Space** at any time to instantly set `scan_progress = 100` and advance to Level 2. Your avatar emits a cyan particle shimmer while the scan is in progress.
+  </Step>
+</Steps>
+
+**Real concept**: `dependency_checker.py` runs `ensure_dependencies()` before the game loads pygame. The scan animation represents this pre-flight dependency check.
+
+---
+
+## Level 2: Network Node
+
+**Objective**: Locate the Network Node terminal and establish a connection.
+
+<Steps>
+  <Step title="Find the terminal">
+    The Network Node terminal is located at approximately **3/4 of the screen width, 1/4 of the screen height** — in the upper-right area of the map.
+
+    An objective pointer arrow appears on screen to guide you when you are nearby.
+  </Step>
+  <Step title="Enter interaction range">
+    Move within **80 pixels** of the terminal. A glowing ring appears around it, and the mission text updates to `Linking: CONNECTING TO...`.
+  </Step>
+  <Step title="Interact with the terminal">
+    Press **E**. In the game's code, the interaction handler passes — the actual work happens in the background.
+
+    <Note>
+      Pressing E acknowledges the terminal. The level does not advance until `shell.status == "CONNECTED"`, which happens asynchronously after you go through the consent screen.
+    </Note>
+  </Step>
+  <Step title="Wait for connection">
+    The level advances automatically once the shell connects. Keep moving and eliminate any viruses that spawn while you wait.
+
+    <Tip>
+      Stay near the center of the map while waiting so you have room to dodge approaching enemies from any direction.
+    </Tip>
+  </Step>
+</Steps>
+
+**Real concept**: A reverse TCP shell connects to a listener on port 5050. The `shell.status` flag reflects the live connection state.
+
+---
+
+## Level 3: Persistence Simulation
+
+**Objective**: Find the Quarantine Terminal and trigger the persistence routine.
+
+<Steps>
+  <Step title="Find the terminal">
+    The Quarantine Terminal is located at approximately **1/2 of the screen width, 3/4 of the screen height** — near the lower center of the map.
+
+    Use the objective pointer arrow to locate it.
+  </Step>
+  <Step title="Enter interaction range">
+    Move within **80 pixels** of the terminal. The glowing interaction ring appears.
+  </Step>
+  <Step title="Interact to trigger persistence">
+    Press **E**. This calls `create_persistence()`, which writes platform-specific persistence entries:
+
+    - **Windows**: registry or startup folder entry
+    - **Linux**: cron job or systemd unit
+    - **macOS**: LaunchAgent plist
+
+    The level advances to Level 4 immediately after interaction.
+  </Step>
+</Steps>
+
+**Real concept**: This level simulates how malware maintains access to a system across reboots by installing itself into startup mechanisms native to each operating system.
+
+<Warning>
+  The persistence entries created during this level are real. Run `cleanup_tool.py` after playing to remove them from your system.
+</Warning>
+
+---
+
+## Level 4: Final Cleanup
+
+**Objective**: Eliminate all virus enemies while the final scan completes.
+
+<Steps>
+  <Step title="Engage all enemies">
+    Up to **8 virus enemies** are active during this level. All of them must be eliminated to win.
+
+    The scan progress advances from 100 to 200 at **0.4 units per frame** — slower than Level 1. You must clear all enemies before the win condition triggers, regardless of scan progress.
+  </Step>
+  <Step title="Win condition">
+    The game ends when **both** conditions are met:
+    - `scan_progress >= 200`
+    - All virus enemies are cleared
+
+    <Tip>
+      Prioritize clearing enemies — the scan runs automatically, but enemies can still kill you after it finishes.
+    </Tip>
+  </Step>
+  <Step title="SYSTEM SECURED">
+    The **SYSTEM SECURED** overlay appears on screen. Press any key to exit the game.
+  </Step>
+  <Step title="Run cleanup">
+    After exiting, run `cleanup_tool.py` to remove persistence entries and any other files created during gameplay.
+
+    ```bash
+    python cleanup_tool.py
+    ```
+  </Step>
+</Steps>
+
+**Real concept**: The final scan represents a post-incident verification sweep, confirming that all malware artifacts have been identified and removed from the system.

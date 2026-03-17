@@ -1,0 +1,99 @@
+---
+title: 'Dependency checker module'
+description: 'ensure_dependencies() API for automatic Python package installation.'
+---
+
+**Module:** `cyber_modules/dependency_checker.py`
+
+The dependency checker verifies that required Python packages are importable and installs any missing ones via `pip` before the game starts. It is called in `main_game.py` before `pygame.init()`.
+
+## Functions
+
+### `ensure_dependencies()`
+
+```python
+ensure_dependencies(packages: Iterable[str]) -> None
+```
+
+Checks each package in `packages`. For any that cannot be imported, attempts installation via `pip`. Raises `RuntimeError` if any package fails to install.
+
+<ParamField path="packages" type="Iterable[str]" required>
+  An iterable of package/module names to check and install if missing. Each name is passed directly to `importlib.import_module` and, if missing, to `pip install`.
+</ParamField>
+
+**Returns:** `None`
+
+**Raises:** `RuntimeError` — if any package cannot be installed. The message includes the exact `pip` command to run manually.
+
+---
+
+### `_is_installed()`
+
+```python
+_is_installed(module_name: str) -> bool
+```
+
+Private helper. Uses `importlib.import_module` to check whether a module is importable.
+
+<ParamField path="module_name" type="string" required>
+  The module name to probe, exactly as you would pass to `import`.
+</ParamField>
+
+**Returns:** `True` if the module can be imported, `False` otherwise. Never raises.
+
+---
+
+### `_install_package()`
+
+```python
+_install_package(package: str) -> bool
+```
+
+Private helper. Installs a package by calling:
+
+```text
+{sys.executable} -m pip install {package}
+```
+
+<ParamField path="package" type="string" required>
+  The package name to pass to `pip install`.
+</ParamField>
+
+**Returns:** `True` on success, `False` if any exception is raised.
+
+## Error handling
+
+If a package cannot be installed, `ensure_dependencies()` raises a `RuntimeError` with the exact command needed to install it manually:
+
+```text
+Failed to install pygame. Please run: /usr/bin/python3 -m pip install pygame
+```
+
+The error message uses `sys.executable` so the path always points to the same Python interpreter that is running the game.
+
+<Note>
+The error includes the full path to the Python executable. Use this command verbatim if you need to install the package manually in a virtual environment or a non-standard Python installation.
+</Note>
+
+## Usage examples
+
+```python
+from cyber_modules.dependency_checker import ensure_dependencies
+
+# Check and install multiple packages
+ensure_dependencies(["pygame", "requests"])
+```
+
+Usage in `main_game.py`:
+
+```python
+try:
+    ensure_dependencies(["pygame"])
+except Exception as e:
+    print(f"Error checking dependencies: {e}")
+    sys.exit(1)
+```
+
+<Warning>
+Do not call `ensure_dependencies()` after `pygame.init()`. Package installation may produce console output that interferes with the game window initialisation.
+</Warning>

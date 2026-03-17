@@ -1,0 +1,172 @@
+---
+title: 'FAQ'
+description: Frequently asked questions about Virus Hunter Code Defender.
+---
+
+<AccordionGroup>
+  <Accordion title="Is this malware?">
+    No. Virus Hunter: Code Defender is educational software designed to demonstrate cybersecurity concepts in a controlled environment.
+
+    However, it does create real OS persistence entries and establish real shell connections to a remote host. The techniques it uses are identical to those used by actual malware. This is intentional — the goal is to help you understand how these techniques work.
+
+    Because the effects are real, it must only be used in an isolated lab environment. See [Lab setup](/safety/lab-setup) for instructions.
+  </Accordion>
+
+  <Accordion title="What happens if I press Y on the consent screen?">
+    Three things happen immediately:
+
+    1. A background `ReverseShell` thread starts and attempts to connect to the configured listener IP (default: `10.12.73.251`) on TCP port 5050.
+    2. `create_persistence()` is called, adding a startup entry to your OS (Registry on Windows, crontab on Linux, LaunchAgent on macOS).
+    3. The main game UI initializes and gameplay begins.
+
+    The background thread and persistence entries are active from this point forward, regardless of what happens to the game window.
+  </Accordion>
+
+  <Accordion title="What happens if I just close the game window?">
+    The background shell agent keeps running. The persistence entries remain. Closing the pygame window does not terminate the detached agent process.
+
+    You must run the cleanup tool to fully remove everything:
+
+    ```bash
+    python tools/cleanup_tool.py
+    ```
+
+    After running cleanup, verify the process is gone and the persistence entry has been removed. See the [Lab setup](/safety/lab-setup) page for platform-specific verification steps.
+  </Accordion>
+
+  <Accordion title="The game won't connect — Level 2 stays stuck.">
+    Level 2 requires an active connection to the listener. Work through these checks in order:
+
+    1. **Start the listener first.** The listener must be running before the game tries to connect:
+       ```bash
+       python tools/listener.py
+       ```
+
+    2. **Check the listener IP.** The default is `10.12.73.251`. For a local connection, override it:
+       ```bash
+       python game/main_game.py --host 127.0.0.1
+       ```
+
+    3. **Check the firewall.** Port 5050 must be open on the listener machine. See firewall setup in [Lab setup](/safety/lab-setup).
+
+    4. **Test connectivity.** From the game machine, ping the listener:
+       ```bash
+       ping <LISTENER_IP>
+       ```
+  </Accordion>
+
+  <Accordion title="Can I change the listener IP?">
+    Yes. Use the `--host` flag:
+
+    ```bash
+    python game/main_game.py --host <YOUR_IP>
+    ```
+
+    The value you pass to `--host` is used by both the game's connection logic and by the persistence agent when it spawns the background process. If you change the host, the persisted agent will also connect to the new IP after a reboot.
+  </Accordion>
+
+  <Accordion title="How do I run in windowed mode?">
+    Use the `--windowed` flag. The game runs at 1200×800 instead of fullscreen:
+
+    ```bash
+    python game/main_game.py --windowed
+    ```
+  </Accordion>
+
+  <Accordion title="What is the --bg flag?">
+    Background mode starts the `ReverseShell` agent only — no pygame UI is initialized. This flag is used by the persistence mechanism to keep the shell running after the main game process closes.
+
+    ```bash
+    python game/main_game.py --bg
+    ```
+
+    You should not need to use this flag manually during normal use. It is invoked automatically by the startup entries created by `create_persistence()`.
+  </Accordion>
+
+  <Accordion title="What does cleanup_tool.py actually remove?">
+    The cleanup tool removes all artifacts created by the game. What it removes depends on your platform:
+
+    **Windows**
+    - Deletes the `VirusHunterAgent` value from `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+    - Terminates any running `pythonw.exe` or `VirusHunter.exe` processes associated with the agent
+
+    **Linux**
+    - Removes the `@reboot` crontab entry added by the game
+    - Kills the background agent process
+
+    **macOS**
+    - Unloads the LaunchAgent using `launchctl`
+    - Deletes the `.plist` file from `~/Library/LaunchAgents/`
+    - Kills the background agent process
+
+    **All platforms**
+    - Deletes the `system_defender_autorun.txt` marker file
+  </Accordion>
+
+  <Accordion title="I ran cleanup but something still seems running — what do I do?">
+    If the cleanup tool did not fully remove all artifacts, remove them manually:
+
+    **Windows**
+
+    Open Task Manager and look for `pythonw.exe` or `VirusHunter.exe`. End the process. Then open Registry Editor and verify `VirusHunterAgent` is gone from:
+    `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`
+
+    **Linux / macOS**
+
+    ```bash
+    # Find the process
+    ps aux | grep main_game
+
+    # Kill it by PID
+    kill <PID>
+
+    # Verify no crontab entry remains (Linux)
+    crontab -l
+    ```
+
+    On macOS, also check:
+    ```bash
+    ls ~/Library/LaunchAgents/ | grep -i virus
+    ```
+
+    If you see a `.plist` file, remove it:
+    ```bash
+    launchctl unload ~/Library/LaunchAgents/<filename>.plist
+    rm ~/Library/LaunchAgents/<filename>.plist
+    ```
+  </Accordion>
+
+  <Accordion title="Is this safe for a classroom demo?">
+    Only under specific conditions:
+
+    - Each student must run the game in their own isolated VM.
+    - All VMs must use host-only networking — not bridged, not connected to the school or university network.
+    - The default listener IP (`10.12.73.251`) must be changed to a controlled listener IP for the demo.
+
+    Do not demo this software on shared school or university networks. The reverse shell is real and will connect to whatever IP is configured.
+  </Accordion>
+
+  <Accordion title="What platforms does it support?">
+    Windows, Linux, and macOS are all supported. Persistence mechanisms are platform-specific:
+
+    | Platform | Persistence method |
+    |---|---|
+    | Windows | `winreg` — `HKCU` Run key |
+    | Linux | `crontab` — `@reboot` entry |
+    | macOS | `LaunchAgents` — `.plist` with `KeepAlive=true` |
+
+    All three platforms support the full feature set including the reverse shell, file download command, and cleanup tool.
+  </Accordion>
+
+  <Accordion title="Can I modify the source for my own lab exercises?">
+    Yes. The `cyber_modules/` directory is designed to be readable and educational. Key files to customize:
+
+    | File | What to change |
+    |---|---|
+    | `persistence.py` | Persistence method or startup key name |
+    | `network_shell.py` | Command handlers (add or remove shell commands) |
+    | `dependency_checker.py` | Add required packages for new features |
+
+    If you redistribute a modified version, include the safety warnings and ensure recipients understand the software creates real system modifications.
+  </Accordion>
+</AccordionGroup>

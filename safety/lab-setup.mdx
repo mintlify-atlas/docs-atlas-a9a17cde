@@ -1,0 +1,217 @@
+---
+title: 'Lab setup'
+description: How to set up a safe isolated environment for running Virus Hunter Code Defender.
+---
+
+Virus Hunter: Code Defender must be run in an isolated virtual machine environment. This page covers two supported configurations and network isolation requirements.
+
+<Info>
+  Before proceeding, read the [Safety warning](/safety/warning) page to understand what system changes this software makes.
+</Info>
+
+## Recommended virtualization software
+
+- [VirtualBox](https://www.virtualbox.org/) (free, cross-platform)
+- [VMware Workstation](https://www.vmware.com/products/workstation-pro.html) (Windows/Linux) or [VMware Fusion](https://www.vmware.com/products/fusion.html) (macOS)
+- Any hypervisor that supports host-only or internal network adapters
+
+## Recommended guest operating systems
+
+- **Ubuntu 22.04 LTS** — fully supported, straightforward Python setup
+- **Windows 10** — fully supported, persistence via Windows Registry
+
+Both platforms support all game features including persistence, reverse shell, and cleanup.
+
+---
+
+## Single-VM setup (local connection)
+
+Use this configuration when you want to run the listener and the game on the same machine.
+
+<Steps>
+  <Step title="Create a VM">
+    Create a new virtual machine with Ubuntu 22.04 LTS or Windows 10. NAT networking is acceptable for this configuration since the listener binds to localhost.
+  </Step>
+  <Step title="Install Python 3.8+">
+    Inside the VM:
+
+    <Tabs>
+      <Tab title="Ubuntu">
+        ```bash
+        sudo apt update && sudo apt install -y python3 python3-pip
+        python3 --version
+        ```
+      </Tab>
+      <Tab title="Windows">
+        Download and install Python 3.8 or later from [python.org](https://www.python.org/downloads/). Enable the **Add Python to PATH** option during installation.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Clone the repository">
+    ```bash
+    git clone <repo-url>
+    cd virus-hunter-code-defender
+    pip install -r requirements.txt
+    ```
+  </Step>
+  <Step title="Start the listener">
+    Open a terminal inside the VM and start the listener:
+
+    ```bash
+    python tools/listener.py
+    ```
+
+    Leave this terminal open.
+  </Step>
+  <Step title="Start the game">
+    Open a second terminal and start the game, pointing it at localhost:
+
+    ```bash
+    python game/main_game.py --host 127.0.0.1
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Two-VM setup (remote connection)
+
+Use this configuration to simulate a real attacker-target scenario across two machines.
+
+<Warning>
+  Both VMs must use a **host-only** or **internal** network adapter. Do not use bridged networking — this would expose the reverse shell traffic to your real network.
+</Warning>
+
+<Steps>
+  <Step title="Create two VMs with host-only networking">
+    In your hypervisor, create two VMs and configure both to use the same host-only network adapter. In VirtualBox: **Settings → Network → Adapter 1 → Host-only Adapter**.
+  </Step>
+  <Step title="Note VM 1's IP address">
+    On VM 1 (the listener machine), find its IP address on the host-only interface:
+
+    <Tabs>
+      <Tab title="Linux">
+        ```bash
+        ip addr show
+        ```
+      </Tab>
+      <Tab title="Windows">
+        ```text
+        ipconfig
+        ```
+      </Tab>
+    </Tabs>
+
+    Record the IP — you will need it on VM 2.
+  </Step>
+  <Step title="Start the listener on VM 1">
+    ```bash
+    python tools/listener.py
+    ```
+  </Step>
+  <Step title="Test connectivity from VM 2">
+    Before starting the game, verify VM 2 can reach VM 1:
+
+    ```bash
+    ping <VM1_IP>
+    ```
+
+    If ping fails, check that both VMs are on the same host-only adapter and that the firewall on VM 1 allows port 5050 (see firewall setup below).
+  </Step>
+  <Step title="Start the game on VM 2">
+    ```bash
+    python game/main_game.py --host <VM1_IP>
+    ```
+
+    Replace `<VM1_IP>` with the address you recorded in step 2.
+  </Step>
+</Steps>
+
+---
+
+## Network isolation recommendations
+
+| Adapter type | Safe? | Notes |
+|---|---|---|
+| Host-only | Yes | Traffic stays within the hypervisor. Recommended. |
+| Internal | Yes | Like host-only but the host machine is also isolated. |
+| NAT (local listener only) | Yes | Safe only when using `--host 127.0.0.1`. |
+| NAT with port forwarding | No | Exposes port 5050 to the host's network. |
+| Bridged | No | VM becomes a full network participant. Reverse shell traffic is visible to the network. |
+
+<Warning>
+  Verify that the default host **10.12.73.251** is not reachable from your VM before running the game:
+
+  ```bash
+  ping -c 3 10.12.73.251
+  ```
+
+  If it responds, isolate your VM or override the host with `--host 127.0.0.1`.
+</Warning>
+
+---
+
+## Firewall setup (VM 1 listener)
+
+<Tabs>
+  <Tab title="Linux (ufw)">
+    ```bash
+    sudo ufw allow 5050/tcp
+    sudo ufw reload
+    ```
+  </Tab>
+  <Tab title="Windows">
+    Open **Windows Defender Firewall** → **Advanced Settings** → **Inbound Rules** → **New Rule**.
+
+    - Rule type: **Port**
+    - Protocol: **TCP**
+    - Port: **5050**
+    - Action: **Allow the connection**
+    - Apply to all profiles
+  </Tab>
+</Tabs>
+
+---
+
+## After each session
+
+<Steps>
+  <Step title="Run the cleanup tool">
+    Inside the VM where the game was run:
+
+    ```bash
+    python tools/cleanup_tool.py
+    ```
+  </Step>
+  <Step title="Verify cleanup">
+    <Tabs>
+      <Tab title="Linux">
+        ```bash
+        # Check crontab
+        crontab -l
+
+        # Check for running processes
+        ps aux | grep main_game
+        ```
+      </Tab>
+      <Tab title="Windows">
+        Open **Registry Editor** and navigate to:
+        `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`
+
+        Confirm `VirusHunterAgent` is not present. Also check **Task Manager** for `pythonw.exe`.
+      </Tab>
+      <Tab title="macOS">
+        ```bash
+        # Check LaunchAgents
+        ls ~/Library/LaunchAgents/ | grep -i virus
+
+        # Check for running processes
+        ps aux | grep main_game
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Revert VM snapshot (optional)">
+    If you took a snapshot before the session, revert to it for a guaranteed clean state. Taking a snapshot before each session is strongly recommended.
+  </Step>
+</Steps>

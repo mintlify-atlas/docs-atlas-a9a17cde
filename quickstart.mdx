@@ -1,80 +1,170 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: 'Quickstart'
+description: 'Start the listener and launch the game for your first cybersecurity session.'
 ---
 
-## Get started in three steps
+<Warning>
+  Run Virus Hunter: Code Defender only inside a controlled virtual machine or isolated lab environment. The game creates real OS persistence entries and establishes real TCP connections. See [Safety warning](/safety/warning) before proceeding.
+</Warning>
 
-Get your documentation site running locally and make your first customization.
+## Choose your setup
 
-### Step 1: Set up your local environment
+<Tabs>
+  <Tab title="Local connection (single PC)">
+    Use this when the listener and game both run on the same machine (or the same VM).
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    <Steps>
+      <Step title="Start the listener">
+        Open a terminal and start the C2 listener server:
 
-### Step 2: Deploy your changes
+        ```bash
+        python tools/listener.py
+        ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+        You should see:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+        ```
+        ========================================
+         VIRUS HUNTER: MAJESTIC COMMAND CENTER 
+        ========================================
+        [*] Awaiting connection on 0.0.0.0:5050...
+        ```
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+        Leave this terminal open.
+      </Step>
+      <Step title="Launch the game">
+        Open a second terminal and start the game, pointing it at localhost:
 
-### Step 3: Go live
+        ```bash
+        python game/main_game.py --host 127.0.0.1
+        ```
+      </Step>
+      <Step title="Accept the consent screen">
+        Read the consent screen carefully. Press **Y** to accept and enter the system. Press **N** to cancel with no changes made.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+        <Note>
+          Pressing Y immediately starts the reverse shell agent and creates OS persistence entries. These are real system modifications.
+        </Note>
+      </Step>
+      <Step title="Play through the four levels">
+        - **Level 1 — System Scan**: Destroy viruses while the scan completes. Press Space to skip.
+        - **Level 2 — Network Node**: Navigate to the Network Node terminal (follow the pointer arrow) and press **E** to interact. The level advances when the shell connects.
+        - **Level 3 — Persistence**: Find the Quarantine Terminal and press **E**. Persistence is created immediately.
+        - **Level 4 — Final Cleanup**: Eliminate all virus enemies. Press any key after "SYSTEM SECURED" appears.
+      </Step>
+      <Step title="Run the cleanup tool">
+        After the game session, always remove all persistence artifacts:
+
+        ```bash
+        python tools/cleanup_tool.py
+        ```
+
+        Expected output:
+
+        ```
+        [Cleanup] Removed simulated persistence marker: /path/to/system_defender_autorun.txt
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Remote connection (two PCs/VMs)">
+    Use this to simulate a real attacker-target scenario across two machines.
+
+    <Warning>
+      Both machines must be on an isolated host-only network. Never use bridged networking for this setup.
+    </Warning>
+
+    <Steps>
+      <Step title="Start the listener on the attacker machine">
+        On the machine that will act as the listener (attacker), note its IP address and run:
+
+        ```bash
+        python tools/listener.py
+        ```
+
+        Ensure port 5050 is open in the firewall.
+      </Step>
+      <Step title="Test connectivity">
+        From the game machine, verify it can reach the listener:
+
+        ```bash
+        ping <LISTENER_IP>
+        ```
+      </Step>
+      <Step title="Launch the game on the target machine">
+        The default listener IP is `10.12.73.251`. Override it with your actual listener IP:
+
+        ```bash
+        python game/main_game.py --host <LISTENER_IP>
+        ```
+      </Step>
+      <Step title="Accept the consent screen and play">
+        Press **Y** to accept. The game will connect back to your listener automatically.
+
+        On the listener terminal you will see:
+
+        ```
+        [+] SECURE LINK ESTABLISHED: 192.168.56.X:PORT
+        [*] Privileged Shell Active. Full system access enabled.
+        ```
+      </Step>
+      <Step title="Run cleanup on the target machine">
+        ```bash
+        python tools/cleanup_tool.py
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## CLI arguments
+
+The game supports the following command-line arguments:
+
+| Argument | Default | Description |
+|---|---|---|
+| `--host <IP>` | `10.12.73.251` | IP address of the listener server |
+| `--windowed` | `false` | Run in 1200×800 window instead of fullscreen |
+| `--bg` | `false` | Background mode: start shell agent only, no game UI |
+
+```bash
+# Windowed mode with custom listener IP
+python game/main_game.py --host 127.0.0.1 --windowed
+
+# Background agent mode (used internally by persistence)
+python game/main_game.py --bg --host <LISTENER_IP>
+```
+
+## Shell commands
+
+Once the listener receives a connection, you can send commands from the listener terminal:
+
+| Command | Action |
+|---|---|
+| `ls` | List files in current directory (mapped to `dir` on Windows) |
+| `cd <path>` | Change directory (stateful, tracked across commands) |
+| `cat <file>` | Display file contents (mapped to `type` on Windows) |
+| `pwd` | Show current directory (mapped to `echo %cd%` on Windows) |
+| `download <file>` | Download file to listener's `downloads/` folder |
+| `quit` | Close the shell session |
+
+<Note>
+  The listener prompt shows your current directory: `operator@dirname $`. It updates automatically as you `cd` around the target system.
+</Note>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Gameplay guide" icon="gamepad" href="/gameplay/overview">
+    Learn the game mechanics, controls, and level walkthrough.
+  </Card>
+  <Card title="Cybersecurity concepts" icon="shield" href="/concepts/reverse-shell">
+    Understand the real techniques demonstrated by the game.
+  </Card>
+  <Card title="Tools reference" icon="wrench" href="/tools/listener">
+    Full documentation for the listener, shell module, and cleanup tool.
+  </Card>
+  <Card title="Safety & ethics" icon="triangle-exclamation" href="/safety/warning">
+    Critical safety information and lab setup guidance.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

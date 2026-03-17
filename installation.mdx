@@ -1,0 +1,107 @@
+---
+title: 'Installation'
+description: 'Install Python, dependencies, and get Virus Hunter: Code Defender running.'
+---
+
+<Warning>
+  Run Virus Hunter: Code Defender only inside a virtual machine or isolated lab environment. The game writes persistence entries and opens a reverse shell on your system as part of its educational gameplay.
+</Warning>
+
+## Prerequisites
+
+- **Python 3.8 or later** — [python.org/downloads](https://www.python.org/downloads/)
+- **git** — [git-scm.com](https://git-scm.com/)
+- A virtual machine or isolated lab environment (strongly recommended)
+
+## Installation steps
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/cal250/Virus-Hunter-Code-Defender
+    cd Virus-Hunter-Code-Defender
+    ```
+  </Step>
+
+  <Step title="(Recommended) Create a virtual environment">
+    Using a virtual environment keeps the game's dependencies isolated from your system Python.
+
+    <CodeGroup>
+
+    ```bash macOS / Linux
+    python3 -m venv .venv
+    source .venv/bin/activate
+    ```
+
+    ```bash Windows
+    python -m venv .venv
+    .venv\Scripts\activate
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Install pygame-ce">
+    `pygame-ce` is the only dependency listed in `requirements.txt`. Install it manually, or skip this step and let the game install it automatically on first launch.
+
+    <CodeGroup>
+
+    ```bash pip
+    pip install pygame-ce
+    ```
+
+    ```bash pip3 (macOS / Linux)
+    pip3 install pygame-ce
+    ```
+
+    ```bash From requirements.txt
+    pip install -r requirements.txt
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Launch the game">
+    ```bash
+    python game/main_game.py
+    ```
+
+    If you skipped the manual install step, the game will detect and install any missing packages automatically before starting.
+  </Step>
+</Steps>
+
+## Automatic dependency installation
+
+The game includes `cyber_modules/dependency_checker.py`, which checks for required packages at startup and installs any that are missing via `pip`. You do not need to do anything — this runs automatically when you start `game/main_game.py`.
+
+The core logic is:
+
+```python dependency_checker.py
+def ensure_dependencies(packages: Iterable[str]) -> None:
+    missing = [p for p in packages if not _is_installed(p)]
+    if not missing:
+        return
+    for pkg in missing:
+        print(f"[Dependency Checker] Installing {pkg}...")
+        ok = _install_package(pkg)
+        if not ok:
+            raise RuntimeError(
+                f"Failed to install {pkg}. Please run: {sys.executable} -m pip install {pkg}"
+            )
+```
+
+If automatic installation fails (for example, due to a restricted environment or missing network access), the error message will show you the exact `pip` command to run manually.
+
+## Platform support
+
+The game runs on Windows, Linux, and macOS. Persistence mechanisms in Level 3 are platform-aware and will write to the appropriate location for your operating system:
+
+| Platform | Persistence location |
+|----------|---------------------|
+| Windows | Registry: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| Linux | Crontab entry via `crontab -e` |
+| macOS | LaunchAgent plist in `~/Library/LaunchAgents/` |
+
+<Note>
+  After playing, run `python tools/cleanup_tool.py` to remove all persistence entries and artifacts created during the game. See the [Quickstart](/quickstart) guide for details.
+</Note>

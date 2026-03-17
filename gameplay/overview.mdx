@@ -1,0 +1,83 @@
+---
+title: 'Gameplay overview'
+description: 'Game mechanics, objective, and progression through the four levels of Virus Hunter Code Defender.'
+---
+
+Virus Hunter: Code Defender casts you as an Antivirus Avatar navigating a two-sector facility to contain and eliminate an active malware outbreak. You progress through four levels representing a complete cybersecurity incident response — from initial system scan to final cleanup.
+
+## The map
+
+The arena is divided into two sectors by vertical partition walls:
+
+- **HOUSE [ALPHA] — Secure Ops**: The left sector. Your starting zone and primary operating area.
+- **HOUSE [BETA] — Malware Labs**: The right sector. Terminal objectives are located here.
+
+Border walls enclose the entire arena on all four sides. You cannot pass through any wall segment.
+
+## Enemies
+
+Virus enemies appear as red triangle sprites. They track your position and move toward you at all times.
+
+- **Contact damage**: 15 HP per collision
+- **Health**: 30 HP per enemy
+- **Defeat them**: with a single Plasma Bolt
+
+<Note>
+  Enemies never stop chasing you. Keep moving and use walls to funnel their approach.
+</Note>
+
+## Combat
+
+Your weapon is the **Plasma Bolt** — a high-speed projectile that one-shots any enemy.
+
+- Travels at **18 px/frame**
+- Fires in the **last direction you moved**
+- Leaves a visible trail behind it
+- Press **Space** to fire
+
+<Info>
+  Plasma Bolts always travel in the direction of your last movement input. If you stop moving before shooting, the bolt follows the direction you were last heading.
+</Info>
+
+## Health system
+
+Your health is labeled **CORE INTEGRITY** in the HUD. You start at 100 HP. There is no regeneration — avoid contact with enemies.
+
+## HUD elements
+
+The heads-up display provides the following information at all times:
+
+| Element | Location | Description |
+|---|---|---|
+| Health bar | Top left | 200px wide bar showing current CORE INTEGRITY |
+| Mission objective | Top right | Current level objective text |
+| Scan progress bar | Bottom center | Progress toward level completion |
+| CRT scanline overlay | Full screen | Persistent visual effect on all levels |
+| Objective pointer arrow | Near terminals | Arrow pointing toward the active terminal when you are close |
+
+During Level 1, a **matrix rain effect** overlays the screen — random characters from `01ABCDEF!@#$%^&*` fall from the top.
+
+## Level progression
+
+<CardGroup cols={2}>
+  <Card title="Level 1: System Scan" icon="magnifying-glass">
+    Automated scan runs from 0 to 100. Defend against up to 6 spawning enemies while the scan completes.
+  </Card>
+  <Card title="Level 2: Network Node" icon="network-wired">
+    Locate the Network Node terminal and establish a connection. The level advances when the shell connects.
+  </Card>
+  <Card title="Level 3: Persistence Simulation" icon="database">
+    Find the Quarantine Terminal and press E to simulate creating platform-specific persistence entries.
+  </Card>
+  <Card title="Level 4: Final Cleanup" icon="shield-check">
+    Eliminate all remaining virus enemies while the final scan runs from 100 to 200.
+  </Card>
+</CardGroup>
+
+## Win condition
+
+Complete Level 4 by clearing all enemies and allowing the scan to reach 200. The **SYSTEM SECURED** overlay appears on screen. Press any key to exit.
+
+<Note>
+  After the game ends, run `cleanup_tool.py` to remove any files created during gameplay.
+</Note>
